@@ -10,6 +10,6 @@ Tutoriais de desenho passo a passo, só com imagens e texto, em português de Po
 
 Ver no computador: `node build.mjs && npx serve dist`.
 
-Para um tutorial novo, acrescentar um bloco em `src/tutoriais.mjs`: a página, o cartão na entrada e o sitemap saem sozinhos.
+Para um tutorial novo, acrescentar um bloco em `src/tutoriais.mjs`: a página, o cartão na entrada e o sitemap saem sozinhos. A imagem de partilha faz-se com `node build.mjs && node scripts/og.mjs` (precisa do Chrome) e guarda-se em `static/og/`; sem ela, é usada a do site.
 
 Cada push na `main` gera o site e publica no GitHub Pages (`.github/workflows/pages.yml`).

@@ -1,5 +1,5 @@
 // Gera o site em dist/. Sem dependências: node build.mjs
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import tutoriais from "./src/tutoriais.mjs";
 
@@ -38,7 +38,10 @@ function desenho(t, n, { destaque = true, titulo = "" } = {}) {
 const final = (t, o) => desenho(t, t.passos.length - 1, { destaque: false, ...o });
 const marca = `<svg class="marca" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" rx="12" fill="#4238ff"/><path d="M16 60L24 38L50 12L64 26L38 52Z" fill="#d4ff3a"/><path d="M16 60L24 38L38 52Z" fill="#fff"/><path d="M16 60L19.5 50L26 56.5Z" fill="#16131f"/></svg>`;
 
-const layout = ({ path, title, desc, body, script = false, ld, indexar = true }) => `<!doctype html>
+/** Imagem de partilha: a do tutorial (static/og/, feita por scripts/og.mjs) ou a do site. */
+const imagem = (slug) => (slug && existsSync(new URL(`static/og/${slug}.png`, DIR)) ? `/og/${slug}.png` : "/og.png");
+
+const layout = ({ path, title, desc, body, og = "/og.png", ogAlt = "Drawlumi: aprende a desenhar, um traço de cada vez", script = false, ld, indexar = true }) => `<!doctype html>
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
@@ -50,8 +53,8 @@ const layout = ({ path, title, desc, body, script = false, ld, indexar = true })
 ${indexar ? `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="${SITE}${path}">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">` : '<meta name="robots" content="noindex">'}
-<meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_PT"><meta property="og:url" content="${SITE}${path}"><meta property="og:site_name" content="Drawlumi"><meta property="og:image" content="${SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Drawlumi: aprende a desenhar, um traço de cada vez">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="${SITE}/og.png">
+<meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_PT"><meta property="og:url" content="${SITE}${path}"><meta property="og:site_name" content="Drawlumi"><meta property="og:image" content="${SITE}${og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${ogAlt}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="${SITE}${og}">
 <meta name="theme-color" content="#4238ff">
 <link rel="icon" href="/icons/icon.svg"><link rel="apple-touch-icon" href="/icons/apple.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/dela.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
@@ -100,8 +103,8 @@ tutoriais.forEach((t, i) => {
   const nome = t.nome.toLowerCase().replace("3d", "3D"), path = `/tutoriais/${t.slug}/`, title = `Como desenhar ${nome} | Drawlumi`;
   const desc = `Como desenhar ${nome} em ${t.passos.length} passos ilustrados. ${t.resumo}`;
   page(path.slice(1), layout({
-    path, script: true, title, desc,
-    ld: { "@context": "https://schema.org", "@graph": [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Tutoriais", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: `Como desenhar ${nome}`, item: SITE + path }] }, { "@type": "HowTo", name: `Como desenhar ${nome}`, image: `${SITE}/og.png`, description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.p })) }] },
+    path, script: true, title, desc, og: imagem(t.slug), ogAlt: `${t.nome}, desenho terminado`,
+    ld: { "@context": "https://schema.org", "@graph": [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Tutoriais", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: `Como desenhar ${nome}`, item: SITE + path }] }, { "@type": "HowTo", name: `Como desenhar ${nome}`, image: SITE + imagem(t.slug), description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.p })) }] },
     body: `<section class="cabeca pontos" style="background-color:${t.fundo}"><div class="in"><div><a class="volta" href="/#tutoriais">Todos os tutoriais</a><h1>Como desenhar ${nome}</h1><p>${t.aprende}</p><p class="nivel">${t.nivel}, ${t.passos.length} passos</p></div><div class="mini">${final(t, { titulo: `${t.nome}, desenho terminado` })}</div></div></section>
 <section class="in bloco junto"><h2 class="so-leitor">Passos</h2>
 <ol class="passos" data-passos>${t.passos.map((s, k) => `<li id="passo-${k + 1}"><div class="papel">${desenho(t, k)}</div><div class="texto"><p class="conta">Passo ${k + 1} de ${t.passos.length}</p><h3 tabindex="-1">${s.t}</h3><p>${s.p}</p></div></li>`).join("")}</ol>
