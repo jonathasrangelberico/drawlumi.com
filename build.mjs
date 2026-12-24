@@ -1,0 +1,114 @@
+// Gera o site em dist/. Sem dependências: node build.mjs
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import tutoriais from "./src/tutoriais.mjs";
+
+const SITE = "https://drawlumi.com";
+const DIR = new URL(".", import.meta.url);
+const read = (f) => readFileSync(new URL(f, DIR), "utf8");
+rmSync(new URL("dist", DIR), { recursive: true, force: true });
+cpSync(new URL("static", DIR), new URL("dist", DIR), { recursive: true });
+const hashed = (name, ext, text) => {
+  const f = `/${name}.${createHash("sha256").update(text).digest("hex").slice(0, 10)}.${ext}`;
+  writeFileSync(new URL(`dist${f}`, DIR), text);
+  return f;
+};
+const css = hashed("estilo", "css", read("src/estilo.css"));
+const js = hashed("passos", "js", read("src/passos.js"));
+const page = (path, html) => { mkdirSync(new URL(`dist/${path}`, DIR), { recursive: true }); writeFileSync(new URL(`dist/${path}index.html`, DIR), html); };
+
+// pathLength serve à animação do traço; nas guias estragaria o tracejado
+const paths = (l = [], c = "") => l.map((d) => `<path${c === "guia" ? "" : ' pathLength="1"'}${c && ` class="${c}"`} d="${d}"/>`).join("");
+const tintas = (l = []) => l.map(([d, c, certa]) => `<path d="${d}" fill="${c}" fill-rule="evenodd"${certa ? "" : ' transform="translate(6 5)"'}/>`).join("");
+const passoTraco = (s) => paths(s.traco) + paths(s.grosso, "grosso");
+/** Desenho no passo n (0 = primeiro). Com destaque, o que é novo sai a azul. */
+function desenho(t, n, { destaque = true, titulo = "" } = {}) {
+  const limpo = t.passos.slice(0, n + 1).some((s) => s.limpa);
+  let velho = "", novo = "", cor = "";
+  t.passos.slice(0, n + 1).forEach((s, i) => {
+    const atual = destaque && i === n;
+    if (s.guia && !limpo) { if (atual) novo += paths(s.guia, "guia"); else velho += paths(s.guia, "guia"); }
+    if (atual) novo += passoTraco(s); else velho += passoTraco(s);
+    if (s.cor) cor += tintas(s.cor);
+  });
+  return `<svg viewBox="0 0 400 400" ${titulo ? `role="img" aria-label="${titulo}"` : 'aria-hidden="true"'}>${cor && `<g class="cor">${cor}</g>`}<g class="velho">${velho}</g>${novo && `<g class="novo">${novo}</g>`}</svg>`;
+}
+const final = (t, o) => desenho(t, t.passos.length - 1, { destaque: false, ...o });
+const marca = `<svg class="marca" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" rx="12" fill="#4238ff"/><path d="M16 60L24 38L50 12L64 26L38 52Z" fill="#d4ff3a"/><path d="M16 60L24 38L38 52Z" fill="#fff"/><path d="M16 60L19.5 50L26 56.5Z" fill="#16131f"/></svg>`;
+
+const layout = ({ path, title, desc, body, script = false, ld }) => `<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${title}</title>
+<meta name="description" content="${desc}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="${SITE}${path}">
+<meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_PT"><meta property="og:url" content="${SITE}${path}"><meta property="og:image" content="${SITE}/icons/512.png">
+<meta name="theme-color" content="#4238ff">
+<link rel="icon" href="/icons/icon.svg"><link rel="apple-touch-icon" href="/icons/apple.png">
+<link rel="preload" href="/fonts/dela.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="${css}">
+${script ? `<script src="${js}" defer></script>\n` : ""}${ld ? `<script type="application/ld+json">${JSON.stringify(ld)}</script>\n` : ""}</head>
+<body>
+<a class="saltar" href="#conteudo">Saltar para o conteúdo</a>
+<header class="topo"><a href="/" class="logo">${marca}Drawlumi</a><a href="/#tutoriais" class="ir">Tutoriais</a></header>
+<main id="conteudo">
+${body}
+</main>
+<footer class="rodape"><div class="in"><p><b>Drawlumi</b> é um projeto da B3 Tecnologias.</p><p><a href="/privacidade/">Privacidade</a></p></div></footer>
+</body>
+</html>
+`;
+const cartao = (t) => `<li><a class="cartao" href="/tutoriais/${t.slug}/"><span class="arte pontos" style="background-color:${t.fundo}">${final(t)}</span><span class="leg"><b>${t.nome}</b><span>${t.resumo}</span><small>${t.nivel}, ${t.passos.length} passos</small></span></a></li>`;
+
+// ---- Página inicial
+const h = tutoriais.find((t) => t.slug === "dragao"), nH = h.passos.length;
+page("", layout({
+  path: "/", script: true, title: "Drawlumi: aprende a desenhar passo a passo",
+  desc: "Tutoriais de desenho passo a passo, só com imagens e texto: gato, dragão, olho de manga, letra de graffiti, rosto e cubo em 3D. Grátis e sem conta.",
+  body: `<section class="abre pontos"><div class="in">
+<div class="diz"><h1>Aprende a desenhar, um traço de cada vez</h1><p>Tutoriais só com imagens e texto. Vais ao teu ritmo, com um lápis e uma folha qualquer.</p><a class="btn lima" href="#tutoriais">Escolher um desenho</a></div>
+<div class="folha" data-lapis>${h.passos.map((_, i) => `<div data-n="${i}"${i < nH - 1 ? " hidden" : ""}>${desenho(h, i, i === nH - 1 ? { destaque: false, titulo: "Dragão bebé terminado" } : { titulo: `Dragão, passo ${i + 1}: ${h.passos[i].t}` })}</div>`).join("")}
+<label class="regua" hidden><span>Arrasta o lápis: <output>${h.passos[nH - 1].t}</output></span><input type="range" min="0" max="${nH - 1}" value="${nH - 1}" step="1" aria-label="Passo do desenho" data-nomes="${h.passos.map((s) => s.t).join("|")}"></label></div>
+</div></section>
+<section class="in bloco" id="tutoriais"><h2>Escolhe o que vais desenhar</h2><ul class="grelha">${tutoriais.map(cartao).join("")}</ul></section>
+<section class="escuro"><div class="in bloco"><h2>Como ler os passos</h2><ul class="tres">
+<li><svg viewBox="0 0 120 50" aria-hidden="true"><path d="M8 36Q40 4 62 26T112 14" class="az"/></svg><b>Linha azul</b><span>É o que desenhas neste passo.</span></li>
+<li><svg viewBox="0 0 120 50" aria-hidden="true"><path d="M8 36Q40 4 62 26T112 14" class="br"/></svg><b>Linha contínua</b><span>Já está feita. Não lhe mexas.</span></li>
+<li><svg viewBox="0 0 120 50" aria-hidden="true"><path d="M8 36Q40 4 62 26T112 14" class="gu"/></svg><b>Linha tracejada</b><span>É só apoio. Faz ao de leve, porque mais à frente vais apagá-la.</span></li></ul></div></section>
+<section class="in bloco dicas"><h2>Antes de pegares no lápis</h2><dl>
+<div><dt>Que material preciso?</dt><dd>Lápis, borracha e papel. Um lápis macio, como o 2B, apaga-se melhor. As cores são opcionais.</dd></div>
+<div><dt>As minhas linhas tremem</dt><dd>Mexe o braço todo, e não só os dedos, e faz o traço mais depressa. Treina ao lado, numa folha de rascunho.</dd></div>
+<div><dt>Não ficou igual</dt><dd>É normal, e o teu traço é teu. Desenha o mesmo três vezes no mesmo dia e compara a primeira com a última.</dd></div></dl></section>`,
+}));
+
+// ---- Tutoriais
+tutoriais.forEach((t, i) => {
+  const outros = [1, 2, 3].map((k) => tutoriais[(i + k) % tutoriais.length]);
+  const nome = t.nome.toLowerCase().replace("3d", "3D"), path = `/tutoriais/${t.slug}/`, title = `Como desenhar ${nome} | Drawlumi`;
+  const desc = `Como desenhar ${nome} em ${t.passos.length} passos ilustrados. ${t.resumo}`;
+  page(path.slice(1), layout({
+    path, script: true, title, desc,
+    ld: { "@context": "https://schema.org", "@type": "HowTo", name: `Como desenhar ${nome}`, description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.p })) },
+    body: `<section class="cabeca pontos" style="background-color:${t.fundo}"><div class="in"><div><a class="volta" href="/#tutoriais">Todos os tutoriais</a><h1>Como desenhar ${nome}</h1><p>${t.aprende}</p><p class="nivel">${t.nivel}, ${t.passos.length} passos</p></div><div class="mini">${final(t, { titulo: `${t.nome}, desenho terminado` })}</div></div></section>
+<section class="in bloco junto"><h2 class="so-leitor">Passos</h2>
+<ol class="passos" data-passos>${t.passos.map((s, k) => `<li id="passo-${k + 1}"><div class="papel">${desenho(t, k)}</div><div class="texto"><p class="conta">Passo ${k + 1} de ${t.passos.length}</p><h3 tabindex="-1">${s.t}</h3><p>${s.p}</p></div></li>`).join("")}</ol>
+<div class="comandos" data-comandos hidden><button type="button" class="btn linha" data-ir="-1">Anterior</button><button type="button" class="btn" data-ir="1">Seguinte</button><button type="button" class="texto-btn" data-todos>Ver todos os passos</button><button type="button" class="texto-btn" data-imprimir>Imprimir</button></div></section>
+<section class="in bloco sem-papel"><h2>Continua a desenhar</h2><ul class="grelha">${outros.map(cartao).join("")}</ul></section>`,
+  }));
+});
+
+page("privacidade/", layout({
+  path: "/privacidade/", title: "Privacidade | Drawlumi", desc: "O que o Drawlumi faz, e não faz, com os teus dados.",
+  body: `<article class="in bloco prosa"><h1>Privacidade</h1><p>O Drawlumi não tem contas, formulários, publicidade nem estatísticas de visitas. Os teus desenhos ficam no teu papel.</p>
+<h2>O que é registado</h2><p>Nós não guardamos registos de visitas. O site está alojado no GitHub Pages, que regista o endereço IP de quem o visita por motivos de segurança, segundo a <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">política de privacidade do GitHub</a>.</p>
+<h2>Quem ajuda a entregar o site</h2><p>Os pedidos passam pela Cloudflare, que protege o site de ataques e pode usar uma cookie técnica para distinguir pessoas de robôs.</p>
+<h2>Quem é responsável</h2><p>O Drawlumi é um projeto da B3 Tecnologias.</p></article>`,
+}));
+writeFileSync(new URL("dist/404.html", DIR), layout({ path: "/", title: "Página não encontrada | Drawlumi", desc: "Esta página não existe.", body: `<section class="in bloco prosa"><h1>Esta folha está em branco</h1><p>A página que procuras não existe ou mudou de sítio.</p><p><a class="btn" href="/">Ver os tutoriais</a></p></section>` }));
+writeFileSync(new URL("dist/robots.txt", DIR), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
+writeFileSync(new URL("dist/sitemap.xml", DIR), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", ...tutoriais.map((t) => `/tutoriais/${t.slug}/`), "/privacidade/"].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join("")}</urlset>\n`);
+console.log(`dist/ pronto: ${tutoriais.length} tutoriais`);
