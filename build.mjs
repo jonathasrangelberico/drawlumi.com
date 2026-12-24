@@ -15,6 +15,8 @@ const hashed = (name, ext, text) => {
 };
 const css = hashed("estilo", "css", read("src/estilo.css"));
 const js = hashed("passos", "js", read("src/passos.js"));
+const cookies = hashed("cookies", "js", read("src/cookie-consent.js"));
+const instalar = hashed("instalar", "js", read("src/instalar.js"));
 const page = (path, html) => { mkdirSync(new URL(`dist/${path}`, DIR), { recursive: true }); writeFileSync(new URL(`dist/${path}index.html`, DIR), html); };
 
 // pathLength serve à animação do traço; nas guias estragaria o tracejado
@@ -36,21 +38,26 @@ function desenho(t, n, { destaque = true, titulo = "" } = {}) {
 const final = (t, o) => desenho(t, t.passos.length - 1, { destaque: false, ...o });
 const marca = `<svg class="marca" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" rx="12" fill="#4238ff"/><path d="M16 60L24 38L50 12L64 26L38 52Z" fill="#d4ff3a"/><path d="M16 60L24 38L38 52Z" fill="#fff"/><path d="M16 60L19.5 50L26 56.5Z" fill="#16131f"/></svg>`;
 
-const layout = ({ path, title, desc, body, script = false, ld }) => `<!doctype html>
+const layout = ({ path, title, desc, body, script = false, ld, indexar = true }) => `<!doctype html>
 <html lang="pt-PT">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${title}</title>
 <meta name="description" content="${desc}">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
+${indexar ? `<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <link rel="canonical" href="${SITE}${path}">
-<meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_PT"><meta property="og:url" content="${SITE}${path}"><meta property="og:image" content="${SITE}/icons/512.png">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">` : '<meta name="robots" content="noindex">'}
+<meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:type" content="website"><meta property="og:locale" content="pt_PT"><meta property="og:url" content="${SITE}${path}"><meta property="og:site_name" content="Drawlumi"><meta property="og:image" content="${SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Drawlumi: aprende a desenhar, um traço de cada vez">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${title}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="${SITE}/og.png">
 <meta name="theme-color" content="#4238ff">
-<link rel="icon" href="/icons/icon.svg"><link rel="apple-touch-icon" href="/icons/apple.png">
+<link rel="icon" href="/icons/icon.svg"><link rel="apple-touch-icon" href="/icons/apple.png"><link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/dela.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/rubik.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${css}">
+<script src="${cookies}" defer data-gtm="GTM-MGHGJ39S" data-lang="pt-PT" data-bg="#ffffff" data-text="#16131f" data-accent="#4238ff" data-accent-text="#ffffff" data-radius="6px"></script>
+<script src="${instalar}" defer data-lang="pt-PT" data-title="Leva o Drawlumi no telemóvel" data-icon="/icons/192.png" data-bg="#ffffff" data-text="#16131f" data-accent="#4238ff" data-accent-text="#ffffff" data-radius="6px"></script>
 ${script ? `<script src="${js}" defer></script>\n` : ""}${ld ? `<script type="application/ld+json">${JSON.stringify(ld)}</script>\n` : ""}</head>
 <body>
 <a class="saltar" href="#conteudo">Saltar para o conteúdo</a>
@@ -58,7 +65,8 @@ ${script ? `<script src="${js}" defer></script>\n` : ""}${ld ? `<script type="ap
 <main id="conteudo">
 ${body}
 </main>
-<footer class="rodape"><div class="in"><p><b>Drawlumi</b> é um projeto da B3 Tecnologias.</p><p><a href="/privacidade/">Privacidade</a></p></div></footer>
+<div data-instalar></div>
+<footer class="rodape"><div class="in"><p><b>Drawlumi</b> é um projeto da B3 Tecnologias.</p><p><a href="/privacidade/">Privacidade</a> <button type="button" data-cookie-prefs>Preferências de cookies</button></p></div></footer>
 </body>
 </html>
 `;
@@ -68,6 +76,7 @@ const cartao = (t) => `<li><a class="cartao" href="/tutoriais/${t.slug}/"><span 
 const h = tutoriais.find((t) => t.slug === "dragao"), nH = h.passos.length;
 page("", layout({
   path: "/", script: true, title: "Drawlumi: aprende a desenhar passo a passo",
+  ld: { "@context": "https://schema.org", "@graph": [{ "@type": "WebSite", "@id": `${SITE}/#site`, url: `${SITE}/`, name: "Drawlumi", inLanguage: "pt-PT", publisher: { "@type": "Organization", name: "B3 Tecnologias", url: "https://b3tecnologias.com.br/" } }, { "@type": "ItemList", name: "Tutoriais de desenho", itemListElement: tutoriais.map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.nome, url: `${SITE}/tutoriais/${t.slug}/` })) }] },
   desc: "Tutoriais de desenho passo a passo, só com imagens e texto: gato, dragão, olho de manga, letra de graffiti, rosto e cubo em 3D. Grátis e sem conta.",
   body: `<section class="abre pontos"><div class="in">
 <div class="diz"><h1>Aprende a desenhar, um traço de cada vez</h1><p>Tutoriais só com imagens e texto. Vais ao teu ritmo, com um lápis e uma folha qualquer.</p><a class="btn lima" href="#tutoriais">Escolher um desenho</a></div>
@@ -92,7 +101,7 @@ tutoriais.forEach((t, i) => {
   const desc = `Como desenhar ${nome} em ${t.passos.length} passos ilustrados. ${t.resumo}`;
   page(path.slice(1), layout({
     path, script: true, title, desc,
-    ld: { "@context": "https://schema.org", "@type": "HowTo", name: `Como desenhar ${nome}`, description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.p })) },
+    ld: { "@context": "https://schema.org", "@graph": [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Tutoriais", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: `Como desenhar ${nome}`, item: SITE + path }] }, { "@type": "HowTo", name: `Como desenhar ${nome}`, image: `${SITE}/og.png`, description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.p })) }] },
     body: `<section class="cabeca pontos" style="background-color:${t.fundo}"><div class="in"><div><a class="volta" href="/#tutoriais">Todos os tutoriais</a><h1>Como desenhar ${nome}</h1><p>${t.aprende}</p><p class="nivel">${t.nivel}, ${t.passos.length} passos</p></div><div class="mini">${final(t, { titulo: `${t.nome}, desenho terminado` })}</div></div></section>
 <section class="in bloco junto"><h2 class="so-leitor">Passos</h2>
 <ol class="passos" data-passos>${t.passos.map((s, k) => `<li id="passo-${k + 1}"><div class="papel">${desenho(t, k)}</div><div class="texto"><p class="conta">Passo ${k + 1} de ${t.passos.length}</p><h3 tabindex="-1">${s.t}</h3><p>${s.p}</p></div></li>`).join("")}</ol>
@@ -102,13 +111,30 @@ tutoriais.forEach((t, i) => {
 });
 
 page("privacidade/", layout({
-  path: "/privacidade/", title: "Privacidade | Drawlumi", desc: "O que o Drawlumi faz, e não faz, com os teus dados.",
-  body: `<article class="in bloco prosa"><h1>Privacidade</h1><p>O Drawlumi não tem contas, formulários, publicidade nem estatísticas de visitas. Os teus desenhos ficam no teu papel.</p>
-<h2>O que é registado</h2><p>Nós não guardamos registos de visitas. O site está alojado no GitHub Pages, que regista o endereço IP de quem o visita por motivos de segurança, segundo a <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">política de privacidade do GitHub</a>.</p>
+  path: "/privacidade/", title: "Privacidade | Drawlumi", desc: "O que o Drawlumi faz, e não faz, com os teus dados, e como escolher as cookies de estatística.",
+  body: `<article class="in bloco prosa"><h1>Privacidade</h1><p>O Drawlumi não tem contas, formulários nem publicidade. Só há estatísticas de visitas se as aceitares. Os teus desenhos ficam no teu papel.</p>
+<h2>Cookies e estatísticas</h2><p>Na primeira visita perguntamos se aceitas cookies do Google Analytics. Servem para saber que tutoriais são mais vistos e o que devemos melhorar. Se recusares, nada do Google é carregado e o site funciona da mesma maneira.</p>
+<ul><li><b>Cookies usadas:</b> <code>_ga</code> e <code>_ga_*</code>, que distinguem visitantes e duram até 2 anos.</li><li><b>O que recolhem:</b> páginas vistas, tipo de aparelho e navegador, origem da visita e localização aproximada. Não recolhem o teu nome nem o teu e-mail.</li><li><b>Quem as trata:</b> a Google, em nosso nome, segundo a <a href="https://policies.google.com/privacy?hl=pt-PT">política de privacidade da Google</a>. Os dados podem ser tratados fora da União Europeia. As opções de publicidade ficam desligadas.</li></ul>
+<p>Podes mudar de ideias quando quiseres: <button type="button" data-cookie-prefs>rever preferências de cookies</button>. A tua escolha fica guardada só no teu navegador.</p>
+<h2>O que é registado</h2><p>O site está alojado no GitHub Pages, que regista o endereço IP de quem o visita por motivos de segurança, segundo a <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">política de privacidade do GitHub</a>.</p>
 <h2>Quem ajuda a entregar o site</h2><p>Os pedidos passam pela Cloudflare, que protege o site de ataques e pode usar uma cookie técnica para distinguir pessoas de robôs.</p>
-<h2>Quem é responsável</h2><p>O Drawlumi é um projeto da B3 Tecnologias.</p></article>`,
+<h2>Quem é responsável</h2><p>O Drawlumi é um projeto da B3 Tecnologias. Para perguntas sobre os teus dados, escreve para <a href="mailto:b3tecnologias@gmail.com">b3tecnologias@gmail.com</a>. Também podes apresentar queixa à <a href="https://www.cnpd.pt/">CNPD</a>.</p></article>`,
 }));
-writeFileSync(new URL("dist/404.html", DIR), layout({ path: "/", title: "Página não encontrada | Drawlumi", desc: "Esta página não existe.", body: `<section class="in bloco prosa"><h1>Esta folha está em branco</h1><p>A página que procuras não existe ou mudou de sítio.</p><p><a class="btn" href="/">Ver os tutoriais</a></p></section>` }));
+writeFileSync(new URL("dist/404.html", DIR), layout({ path: "/", title: "Página não encontrada | Drawlumi", desc: "Esta página não existe.", indexar: false, body: `<section class="in bloco prosa"><h1>Esta folha está em branco</h1><p>A página que procuras não existe ou mudou de sítio.</p><p><a class="btn" href="/">Ver os tutoriais</a></p></section>` }));
 writeFileSync(new URL("dist/robots.txt", DIR), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(new URL("dist/sitemap.xml", DIR), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", ...tutoriais.map((t) => `/tutoriais/${t.slug}/`), "/privacidade/"].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join("")}</urlset>\n`);
+writeFileSync(new URL("dist/llms.txt", DIR), `# Drawlumi
+
+> Tutoriais de desenho passo a passo, só com imagens e texto, em português de Portugal. Grátis, sem conta e sem publicidade. Projeto da B3 Tecnologias.
+
+## Tutoriais
+
+${tutoriais.map((t) => `- [${t.nome}](${SITE}/tutoriais/${t.slug}/): ${t.resumo} ${t.nivel}, ${t.passos.length} passos.`).join("\n")}
+
+## Sobre
+
+- [Página inicial](${SITE}/): escolha do desenho, como ler os passos e dicas de material
+- [Privacidade](${SITE}/privacidade/)
+`);
+writeFileSync(new URL("dist/site.webmanifest", DIR), JSON.stringify({ id: "/", name: "Drawlumi", short_name: "Drawlumi", description: "Tutoriais de desenho passo a passo.", start_url: "/", scope: "/", display: "standalone", lang: "pt-PT", background_color: "#ffffff", theme_color: "#4238ff", icons: [{ src: "/icons/192.png", sizes: "192x192", type: "image/png" }, { src: "/icons/512.png", sizes: "512x512", type: "image/png" }, { src: "/icons/maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" }] }));
 console.log(`dist/ pronto: ${tutoriais.length} tutoriais`);

@@ -59,7 +59,8 @@ h3:focus { outline: 0; }
 .comandos { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-top: 24px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: #fff; }
 .comandos .btn { flex: 1 1 40%; padding: 8px 12px; } .texto-btn { flex: 1 1 auto; min-height: 44px; border: 0; background: none; color: inherit; font: 700 16px/1.2 Rubik, sans-serif; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 
-.prosa { max-width: 720px; } .prosa h2 { margin-top: 32px; } .prosa p { margin-top: 12px; } .prosa .btn { margin-top: 12px; }
+.prosa { max-width: 720px; } .prosa h2 { margin-top: 32px; } .prosa p { margin-top: 12px; } .prosa .btn { margin-top: 12px; } .prosa ul { margin: 12px 0 0 20px; } .prosa li { margin-top: 6px; }
+[data-cookie-prefs] { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; } .rodape [data-cookie-prefs] { margin-left: 16px; }
 .rodape { border-top: 3px solid var(--tinta); padding: 24px 0 calc(24px + env(safe-area-inset-bottom)); } .rodape .in { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
 
 @media (min-width: 820px) {
