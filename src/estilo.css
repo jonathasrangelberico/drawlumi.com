@@ -28,6 +28,11 @@ h3:focus { outline: 0; }
 .velho .grosso, .novo .grosso { stroke-width: 11; }
 .novo path { stroke: var(--azul); stroke-width: 6.5; } .velho .guia { stroke: #a7a3b8; stroke-width: 3; stroke-dasharray: 8 10; } .novo .guia { stroke-width: 4; stroke-dasharray: 8 10; }
 
+/* Aulas realistas: traço fino a lápis, que desaparece quando o tom o substitui */
+.real .velho path { stroke: #6d6978; stroke-width: 1.8; } .real .velho .guia { stroke: #a7a3b8; stroke-width: 1.6; stroke-dasharray: 5 6; }
+.real .novo path { stroke-width: 3.2; } .real .novo .guia { stroke-width: 2.6; stroke-dasharray: 6 7; } .real path.guia.cheia { stroke-dasharray: none; } .real.funde .velho { display: none; }
+.intro, .nota { max-width: 60ch; margin-top: 12px; font-size: 19px; } .nota { margin-top: 28px; } .texto .lapis { display: inline-block; margin-top: 16px; padding: 6px 12px; border: 2px solid var(--tinta); border-radius: 6px; }
+
 .abre { background-color: var(--azul); color: #fff; }
 .abre .in { display: grid; gap: 32px; padding-top: 40px; padding-bottom: 48px; }
 .diz { align-self: center; } .diz p { margin: 16px 0 26px; font-size: 20px; max-width: 32ch; }

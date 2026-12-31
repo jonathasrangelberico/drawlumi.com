@@ -1,8 +1,10 @@
 // Gera o site em dist/. Sem dependências: node build.mjs
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import tutoriais from "./src/tutoriais.mjs";
+import basicos from "./src/tutoriais.mjs";
+import realistas from "./src/realistas.mjs";
 
+const tutoriais = [...basicos, ...realistas];
 const SITE = "https://drawlumi.com";
 const DIR = new URL(".", import.meta.url);
 const read = (f) => readFileSync(new URL(f, DIR), "utf8");
@@ -20,12 +22,33 @@ const instalar = hashed("instalar", "js", read("src/instalar.js"));
 const page = (path, html) => { mkdirSync(new URL(`dist/${path}`, DIR), { recursive: true }); writeFileSync(new URL(`dist/${path}index.html`, DIR), html); };
 
 // pathLength serve à animação do traço; nas guias estragaria o tracejado
-const paths = (l = [], c = "") => l.map((d) => `<path${c === "guia" ? "" : ' pathLength="1"'}${c && ` class="${c}"`} d="${d}"/>`).join("");
+const paths = (l = [], c = "") => l.map((d) => `<path${c === "guia" ? "" : ' pathLength="1"'}${c && ` class="${c}${d.cheia ? " cheia" : ""}"`} d="${d.d ?? d}"/>`).join("");
 const tintas = (l = []) => l.map(([d, c, certa]) => `<path d="${d}" fill="${c}" fill-rule="evenodd"${certa ? "" : ' transform="translate(6 5)"'}/>`).join("");
 const passoTraco = (s) => paths(s.traco) + paths(s.grosso, "grosso");
+/** Tons a lápis (aulas realistas). Cada SVG leva os seus filtros e recortes, com ids próprios, para funcionar mesmo com os outros passos escondidos. */
+let nSvg = 0;
+function grafite(tons, nTonsNovos) {
+  const id = `g${++nSvg}`, defs = new Map();
+  const def = (chave, faz) => { if (!defs.has(chave)) { const k = `${id}-${defs.size}`; defs.set(chave, { k, html: faz(k) }); } return defs.get(chave).k; };
+  const recorte = (html, c) => (c ? `<g clip-path="url(#${def(`c${c}`, (k) => `<clipPath id="${k}"><path d="${c}" clip-rule="evenodd"/></clipPath>`)})">${html}</g>` : html);
+  const um = (m) => {
+    if (m.img) return `<image href="${m.img}" width="400" height="400"/>`;
+    const cor = m.luz ? "#fff" : "#1d1c22";
+    const f = m.b ? ` filter="url(#${def(`b${m.b}`, (k) => `<filter id="${k}" filterUnits="userSpaceOnUse" x="-80" y="-80" width="560" height="560" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${m.b}"/></filter>`)})"` : "";
+    const pinta = m.l ? `fill="none" stroke="${cor}" stroke-width="${m.l}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${cor}" fill-rule="evenodd"`;
+    const html = recorte(recorte(`<path d="${m.d}" ${pinta} opacity="${m.o}"${f}/>`, m.c), m.c2);
+    return m.t ? `<g transform="${m.t}">${html}</g>` : html;
+  };
+  const velhos = tons.slice(0, tons.length - nTonsNovos).map(um).join(""), novos = tons.slice(tons.length - nTonsNovos).map(um).join("");
+  const grao = def("grao", (k) => `<pattern id="${k}" width="170" height="170" patternUnits="userSpaceOnUse"><image href="/grao.png" width="170" height="170"/></pattern>`);
+  return `<defs>${[...defs.values()].map((d) => d.html).join("")}</defs>${velhos}${novos && `<g class="cor">${novos}</g>`}<rect width="400" height="400" fill="url(#${grao})"/>`;
+}
 /** Desenho no passo n (0 = primeiro). Com destaque, o que é novo sai a azul. */
 function desenho(t, n, { destaque = true, titulo = "" } = {}) {
   const limpo = t.passos.slice(0, n + 1).some((s) => s.limpa);
+  const funde = t.passos.slice(0, n + 1).some((s) => s.funde), tons = t.passos.slice(0, n + 1).flatMap((s) => s.tom || []);
+  // As imagens são opacas: na versão final, o que está por baixo da última não se vê
+  if (!destaque) tons.splice(0, Math.max(0, tons.findLastIndex((m) => m.img)));
   let velho = "", novo = "", cor = "";
   t.passos.slice(0, n + 1).forEach((s, i) => {
     const atual = destaque && i === n;
@@ -33,7 +56,8 @@ function desenho(t, n, { destaque = true, titulo = "" } = {}) {
     if (atual) novo += passoTraco(s); else velho += passoTraco(s);
     if (s.cor) cor += tintas(s.cor);
   });
-  return `<svg viewBox="0 0 400 400" ${titulo ? `role="img" aria-label="${titulo}"` : 'aria-hidden="true"'}>${cor && `<g class="cor">${cor}</g>`}<g class="velho">${velho}</g>${novo && `<g class="novo">${novo}</g>`}</svg>`;
+  if (t.tecnica) cor = `<rect width="400" height="400" fill="#fff"/>${tons.length ? grafite(tons, destaque ? (t.passos[n].tom || []).length : 0) : ""}`;
+  return `<svg viewBox="0 0 400 400"${t.tecnica ? ` class="real${funde ? " funde" : ""}"` : ""} ${titulo ? `role="img" aria-label="${titulo}"` : 'aria-hidden="true"'}>${t.tecnica ? cor : cor && `<g class="cor">${cor}</g>`}<g class="velho">${velho}</g>${novo && `<g class="novo">${novo}</g>`}</svg>`;
 }
 const final = (t, o) => desenho(t, t.passos.length - 1, { destaque: false, ...o });
 const marca = `<svg class="marca" viewBox="0 0 76 76" aria-hidden="true"><rect width="76" height="76" rx="12" fill="#4238ff"/><path d="M16 60L24 38L50 12L64 26L38 52Z" fill="#d4ff3a"/><path d="M16 60L24 38L38 52Z" fill="#fff"/><path d="M16 60L19.5 50L26 56.5Z" fill="#16131f"/></svg>`;
@@ -73,41 +97,44 @@ ${body}
 </body>
 </html>
 `;
-const cartao = (t) => `<li><a class="cartao" href="/tutoriais/${t.slug}/"><span class="arte pontos" style="background-color:${t.fundo}">${final(t)}</span><span class="leg"><b>${t.nome}</b><span>${t.resumo}</span><small>${t.nivel}, ${t.passos.length} passos</small></span></a></li>`;
+const cartao = (t) => `<li><a class="cartao" href="/tutoriais/${t.slug}/"><span class="arte pontos" style="background-color:${t.fundo}">${final(t)}</span><span class="leg"><b>${t.nome}</b><span>${t.resumo}</span><small>${t.tecnica ? `Técnica: ${t.tecnica.toLowerCase()}` : t.nivel}, ${t.passos.length} passos</small></span></a></li>`;
 
 // ---- Página inicial
 const h = tutoriais.find((t) => t.slug === "dragao"), nH = h.passos.length;
 page("", layout({
   path: "/", script: true, title: "Drawlumi: aprende a desenhar passo a passo",
   ld: { "@context": "https://schema.org", "@graph": [{ "@type": "WebSite", "@id": `${SITE}/#site`, url: `${SITE}/`, name: "Drawlumi", inLanguage: "pt-PT", publisher: { "@type": "Organization", name: "B3 Tecnologias", url: "https://b3tecnologias.com.br/" } }, { "@type": "ItemList", name: "Tutoriais de desenho", itemListElement: tutoriais.map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.nome, url: `${SITE}/tutoriais/${t.slug}/` })) }] },
-  desc: "Tutoriais de desenho passo a passo, só com imagens e texto: gato, dragão, olho de manga, letra de graffiti, rosto e cubo em 3D. Grátis e sem conta.",
+  desc: "Tutoriais de desenho passo a passo, só com imagens e texto: do gato e do dragão ao rosto e às mãos realistas, com luz e sombra. Grátis e sem conta.",
   body: `<section class="abre pontos"><div class="in">
 <div class="diz"><h1>Aprende a desenhar, um traço de cada vez</h1><p>Tutoriais só com imagens e texto. Vais ao teu ritmo, com um lápis e uma folha qualquer.</p><a class="btn lima" href="#tutoriais">Escolher um desenho</a></div>
 <div class="folha" data-lapis>${h.passos.map((_, i) => `<div data-n="${i}"${i < nH - 1 ? " hidden" : ""}>${desenho(h, i, i === nH - 1 ? { destaque: false, titulo: "Dragão bebé terminado" } : { titulo: `Dragão, passo ${i + 1}: ${h.passos[i].t}` })}</div>`).join("")}
 <label class="regua" hidden><span>Arrasta o lápis: <output>${h.passos[nH - 1].t}</output></span><input type="range" min="0" max="${nH - 1}" value="${nH - 1}" step="1" aria-label="Passo do desenho" data-nomes="${h.passos.map((s) => s.t).join("|")}"></label></div>
 </div></section>
-<section class="in bloco" id="tutoriais"><h2>Escolhe o que vais desenhar</h2><ul class="grelha">${tutoriais.map(cartao).join("")}</ul></section>
+<section class="in bloco" id="tutoriais"><h2>Escolhe o que vais desenhar</h2><ul class="grelha">${basicos.map(cartao).join("")}</ul></section>
+<section class="in bloco junto" id="rosto-realista"><h2>Rosto realista</h2><p class="intro">Aqui o contorno desaparece e quem desenha é a sombra. Começa pela esfera e segue a ordem: no fim juntas tudo num retrato.</p><ul class="grelha">${realistas.filter((t) => t.serie === "rosto").map(cartao).join("")}</ul></section>
+<section class="in bloco junto" id="maos-realistas"><h2>Mãos realistas</h2><p class="intro">Primeiro um dedo, depois a mão inteira. Usa a tua como modelo, com um candeeiro de um só lado.</p><ul class="grelha">${realistas.filter((t) => t.serie === "maos").map(cartao).join("")}</ul></section>
 <section class="escuro"><div class="in bloco"><h2>Como ler os passos</h2><ul class="tres">
 <li><svg viewBox="0 0 120 50" aria-hidden="true"><path d="M8 36Q40 4 62 26T112 14" class="az"/></svg><b>Linha azul</b><span>É o que desenhas neste passo.</span></li>
 <li><svg viewBox="0 0 120 50" aria-hidden="true"><path d="M8 36Q40 4 62 26T112 14" class="br"/></svg><b>Linha contínua</b><span>Já está feita. Não lhe mexas.</span></li>
-<li><svg viewBox="0 0 120 50" aria-hidden="true"><path d="M8 36Q40 4 62 26T112 14" class="gu"/></svg><b>Linha tracejada</b><span>É só apoio. Faz ao de leve, porque mais à frente vais apagá-la.</span></li></ul></div></section>
+<li><svg viewBox="0 0 120 50" aria-hidden="true"><path d="M8 36Q40 4 62 26T112 14" class="gu"/></svg><b>Linha tracejada</b><span>É só apoio. Faz ao de leve, porque mais à frente vais apagá-la.</span></li></ul><p class="nota">Nas aulas realistas, a sombra nova aparece já a cinzento, e cada passo diz que lápis usar.</p></div></section>
 <section class="in bloco dicas"><h2>Antes de pegares no lápis</h2><dl>
 <div><dt>Que material preciso?</dt><dd>Lápis, borracha e papel. Um lápis macio, como o 2B, apaga-se melhor. As cores são opcionais.</dd></div>
+<div><dt>E para o desenho realista?</dt><dd>Três lápis chegam: HB, 2B e 4B. Junta uma borracha moldável, para tirar luz, e um esfuminho ou um lenço de papel, para esbater.</dd></div>
 <div><dt>As minhas linhas tremem</dt><dd>Mexe o braço todo, e não só os dedos, e faz o traço mais depressa. Treina ao lado, numa folha de rascunho.</dd></div>
 <div><dt>Não ficou igual</dt><dd>É normal, e o teu traço é teu. Desenha o mesmo três vezes no mesmo dia e compara a primeira com a última.</dd></div></dl></section>`,
 }));
 
 // ---- Tutoriais
-tutoriais.forEach((t, i) => {
-  const outros = [1, 2, 3].map((k) => tutoriais[(i + k) % tutoriais.length]);
+tutoriais.forEach((t) => {
+  const serie = t.tecnica ? realistas : basicos, lugar = serie.indexOf(t), outros = [1, 2, 3].map((k) => serie[(lugar + k) % serie.length]);
   const nome = t.nome.toLowerCase().replace("3d", "3D"), path = `/tutoriais/${t.slug}/`, title = `Como desenhar ${nome} | Drawlumi`;
   const desc = `Como desenhar ${nome} em ${t.passos.length} passos ilustrados. ${t.resumo}`;
   page(path.slice(1), layout({
     path, script: true, title, desc, og: imagem(t.slug), ogAlt: `${t.nome}, desenho terminado`,
-    ld: { "@context": "https://schema.org", "@graph": [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Tutoriais", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: `Como desenhar ${nome}`, item: SITE + path }] }, { "@type": "HowTo", name: `Como desenhar ${nome}`, image: SITE + imagem(t.slug), description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.p })) }] },
-    body: `<section class="cabeca pontos" style="background-color:${t.fundo}"><div class="in"><div><a class="volta" href="/#tutoriais">Todos os tutoriais</a><h1>Como desenhar ${nome}</h1><p>${t.aprende}</p><p class="nivel">${t.nivel}, ${t.passos.length} passos</p></div><div class="mini">${final(t, { titulo: `${t.nome}, desenho terminado` })}</div></div></section>
+    ld: { "@context": "https://schema.org", "@graph": [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Tutoriais", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: `Como desenhar ${nome}`, item: SITE + path }] }, { "@type": "HowTo", name: `Como desenhar ${nome}`, image: SITE + imagem(t.slug), description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.lapis ? `${s.p} Lápis: ${s.lapis}.` : s.p })) }] },
+    body: `<section class="cabeca pontos" style="background-color:${t.fundo}"><div class="in"><div><a class="volta" href="/#tutoriais">Todos os tutoriais</a><h1>Como desenhar ${nome}</h1><p>${t.aprende}</p><p class="nivel">${t.nivel}, ${t.passos.length} passos${t.tecnica ? `. Técnica: ${t.tecnica.toLowerCase()}` : ""}</p></div><div class="mini">${final(t, { titulo: `${t.nome}, desenho terminado` })}</div></div></section>
 <section class="in bloco junto"><h2 class="so-leitor">Passos</h2>
-<ol class="passos" data-passos>${t.passos.map((s, k) => `<li id="passo-${k + 1}"><div class="papel">${desenho(t, k)}</div><div class="texto"><p class="conta">Passo ${k + 1} de ${t.passos.length}</p><h3 tabindex="-1">${s.t}</h3><p>${s.p}</p></div></li>`).join("")}</ol>
+<ol class="passos" data-passos>${t.passos.map((s, k) => `<li id="passo-${k + 1}"><div class="papel">${desenho(t, k)}</div><div class="texto"><p class="conta">Passo ${k + 1} de ${t.passos.length}</p><h3 tabindex="-1">${s.t}</h3><p>${s.p}</p>${s.lapis ? `<p class="lapis"><b>Lápis:</b> ${s.lapis}</p>` : ""}</div></li>`).join("")}</ol>
 <div class="comandos" data-comandos hidden><button type="button" class="btn linha" data-ir="-1">Anterior</button><button type="button" class="btn" data-ir="1">Seguinte</button><button type="button" class="texto-btn" data-todos>Ver todos os passos</button><button type="button" class="texto-btn" data-imprimir>Imprimir</button></div></section>
 <section class="in bloco sem-papel"><h2>Continua a desenhar</h2><ul class="grelha">${outros.map(cartao).join("")}</ul></section>`,
   }));
