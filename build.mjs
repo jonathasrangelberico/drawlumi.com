@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { createHash } from "node:crypto";
 import basicos from "./src/tutoriais.mjs";
 import realistas from "./src/realistas.mjs";
+import { folha, nomeImagem } from "./src/imagens.mjs";
 
 const tutoriais = [...basicos, ...realistas];
 const SITE = "https://drawlumi.com";
@@ -64,6 +65,12 @@ const marca = `<svg class="marca" viewBox="0 0 76 76" aria-hidden="true"><rect w
 
 /** Imagem de partilha: a do tutorial (static/og/, feita por scripts/og.mjs) ou a do site. */
 const imagem = (slug) => (slug && existsSync(new URL(`static/og/${slug}.png`, DIR)) ? `/og/${slug}.png` : "/og.png");
+
+/** Desenho terminado e folha dos passos como imagens (static/desenhos/, feitas por scripts/imagens.mjs): os SVG dentro da página não entram no Google Imagens. */
+const imagens = (t) => {
+  const f = folha(t), nome = `/desenhos/${nomeImagem(t)}`;
+  return existsSync(new URL(`static${nome}.webp`, DIR)) ? { final: `${nome}.webp`, passos: `${nome}-passo-a-passo.webp`, ...f } : null;
+};
 
 const layout = ({ path, title, desc, body, og = "/og.png", ogAlt = "Drawlumi: aprende a desenhar, um traço de cada vez", script = false, ld, indexar = true }) => `<!doctype html>
 <html lang="pt-PT">
@@ -127,16 +134,16 @@ page("", layout({
 // ---- Tutoriais
 tutoriais.forEach((t) => {
   const serie = t.tecnica ? realistas : basicos, lugar = serie.indexOf(t), outros = [1, 2, 3].map((k) => serie[(lugar + k) % serie.length]);
-  const nome = t.nome.toLowerCase().replace("3d", "3D"), path = `/tutoriais/${t.slug}/`, title = `Como desenhar ${nome} | Drawlumi`;
+  const nome = t.nome.toLowerCase().replace("3d", "3D"), path = `/tutoriais/${t.slug}/`, title = `Como desenhar ${nome} | Drawlumi`, im = imagens(t);
   const desc = `Como desenhar ${nome} em ${t.passos.length} passos ilustrados. ${t.resumo}`;
   page(path.slice(1), layout({
     path, script: true, title, desc, og: imagem(t.slug), ogAlt: `${t.nome}, desenho terminado`,
-    ld: { "@context": "https://schema.org", "@graph": [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Tutoriais", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: `Como desenhar ${nome}`, item: SITE + path }] }, { "@type": "HowTo", name: `Como desenhar ${nome}`, image: SITE + imagem(t.slug), description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.lapis ? `${s.p} Lápis: ${s.lapis}.` : s.p })) }] },
+    ld: { "@context": "https://schema.org", "@graph": [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Tutoriais", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: `Como desenhar ${nome}`, item: SITE + path }] }, { "@type": "HowTo", name: `Como desenhar ${nome}`, image: im ? [SITE + im.final, SITE + im.passos] : SITE + imagem(t.slug), description: desc, inLanguage: "pt-PT", step: t.passos.map((s, k) => ({ "@type": "HowToStep", position: k + 1, name: s.t, text: s.lapis ? `${s.p} Lápis: ${s.lapis}.` : s.p })) }] },
     body: `<section class="cabeca pontos" style="background-color:${t.fundo}"><div class="in"><div><a class="volta" href="/#tutoriais">Todos os tutoriais</a><h1>Como desenhar ${nome}</h1><p>${t.aprende}</p><p class="nivel">${t.nivel}, ${t.passos.length} passos${t.tecnica ? `. Técnica: ${t.tecnica.toLowerCase()}` : ""}</p></div><div class="mini">${final(t, { titulo: `${t.nome}, desenho terminado` })}</div></div></section>
 <section class="in bloco junto"><h2 class="so-leitor">Passos</h2>
 <ol class="passos" data-passos>${t.passos.map((s, k) => `<li id="passo-${k + 1}"><div class="papel">${desenho(t, k)}</div><div class="texto"><p class="conta">Passo ${k + 1} de ${t.passos.length}</p><h3 tabindex="-1">${s.t}</h3><p>${s.p}</p>${s.lapis ? `<p class="lapis"><b>Lápis:</b> ${s.lapis}</p>` : ""}</div></li>`).join("")}</ol>
 <div class="comandos" data-comandos hidden><button type="button" class="btn linha" data-ir="-1">Anterior</button><button type="button" class="btn" data-ir="1">Seguinte</button><button type="button" class="texto-btn" data-todos>Ver todos os passos</button><button type="button" class="texto-btn" data-imprimir>Imprimir</button></div></section>
-<section class="in bloco sem-papel"><h2>Continua a desenhar</h2><ul class="grelha">${outros.map(cartao).join("")}</ul></section>`,
+${im ? `<section class="in bloco junto sem-papel"><h2>Para guardar no telemóvel</h2><p class="intro">O desenho terminado e uma folha com todos os passos. Toca numa imagem para a abrir em grande.</p><div class="guardar"><figure><a href="${im.final}"><img src="${im.final}" width="1200" height="1200" loading="lazy" alt="Desenho de ${nome}, terminado"></a><figcaption>Desenho terminado</figcaption></figure><figure><a href="${im.passos}"><img src="${im.passos}" width="${im.largura}" height="${im.altura}" loading="lazy" alt="Como desenhar ${nome} passo a passo, em ${t.passos.length} passos"></a><figcaption>Todos os passos</figcaption></figure></div></section>\n` : ""}<section class="in bloco sem-papel"><h2>Continua a desenhar</h2><ul class="grelha">${outros.map(cartao).join("")}</ul></section>`,
   }));
 });
 
@@ -152,7 +159,7 @@ page("privacidade/", layout({
 }));
 writeFileSync(new URL("dist/404.html", DIR), layout({ path: "/", title: "Página não encontrada | Drawlumi", desc: "Esta página não existe.", indexar: false, body: `<section class="in bloco prosa"><h1>Esta folha está em branco</h1><p>A página que procuras não existe ou mudou de sítio.</p><p><a class="btn" href="/">Ver os tutoriais</a></p></section>` }));
 writeFileSync(new URL("dist/robots.txt", DIR), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-writeFileSync(new URL("dist/sitemap.xml", DIR), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${["/", ...tutoriais.map((t) => `/tutoriais/${t.slug}/`), "/privacidade/"].map((p) => `<url><loc>${SITE}${p}</loc></url>`).join("")}</urlset>\n`);
+writeFileSync(new URL("dist/sitemap.xml", DIR), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">${[["/"], ...tutoriais.map((t) => [`/tutoriais/${t.slug}/`, imagens(t)]), ["/privacidade/"]].map(([p, im]) => `<url><loc>${SITE}${p}</loc>${im ? [im.final, im.passos].map((i) => `<image:image><image:loc>${SITE}${i}</image:loc></image:image>`).join("") : ""}</url>`).join("")}</urlset>\n`);
 writeFileSync(new URL("dist/llms.txt", DIR), `# Drawlumi
 
 > Tutoriais de desenho passo a passo, só com imagens e texto, em português de Portugal. Grátis, sem conta e sem publicidade. Projeto da B3 Tecnologias.
